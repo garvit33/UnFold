@@ -41,7 +41,7 @@ class WorkflowState(TypedDict):
     #generation
     answer:str
     
-
+# ingestion node
 def ingest_node(state: WorkflowState):
     result = ingest_repository(state["repo_url"])
     
@@ -52,7 +52,7 @@ def ingest_node(state: WorkflowState):
         "persist_directory": result["storage_root"]
     }
     
-
+#parser node
 def parse_node(state: WorkflowState):
     
     chunks = parse_repository(
@@ -64,13 +64,14 @@ def parse_node(state: WorkflowState):
         "chunks": chunks
     }
 
+#generate embeddings and storing in vector database
 def vector_store(state: WorkflowState):
     
     create_vector_store(chunks=state["chunks"],
     persist_directory=state["persist_directory"])
 
-
-def retriever(state: WorkflowState):
+#retriever 
+def retrieval_node(state: WorkflowState):
     
     result_chunks = retrieve_code(query=state["question"],
     persist_directory=state["persist_directory"])
@@ -78,7 +79,8 @@ def retriever(state: WorkflowState):
     return{
         "retrieved_chunks":result_chunks
     }
-    
+   
+#generating answer    
 def answer_node(state: WorkflowState):
     
     question = state["question"]
@@ -108,7 +110,35 @@ def answer_node(state: WorkflowState):
         "answer":result
     }
     
-    
+#defining workflow graph 
+
+graph = StateGraph(WorkflowState)
+
+#defining nodes for each function
+graph.add_node("ingestion",ingest_node)
+graph.add_node("parser",parse_node)
+graph.add_node("vector_store",vector_store)
+graph.add_node("retirieval",retrieval_node)
+graph.add_node("answer",answer_node)
+
+#adding edges between them
+graph.add_edge(START,"ingestion")
+graph.add_edge("ingestion","parser")
+graph.add_edge("parser","vector_store")
+graph.add_edge("vector_store","retrieval")
+graph.add_edge("retrieval","answer")
+graph.add_edge("answer",END)
+
+#compiling the graph
+
+app = graph.compile()
+
+result = app.invoke({
+    "repo_url":"",
+    "question":""
+})
+
+
 
     
 
