@@ -28,7 +28,7 @@ def chunk_source_code(
     if lang is not None:
         splitter = RecursiveCharacterTextSplitter.from_language(
          language=lang,
-         chunk_size=1000,
+      chunk_size=1000,
          chunk_overlap=150,
         )
     
