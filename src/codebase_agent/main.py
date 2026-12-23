@@ -12,7 +12,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 load_dotenv
 
 llm = ChatGoogleGenerativeAI(
-    model = "gemini-2.5-flash",
+    model = "gemini-3.5-flash-lite",
     temperature=0
 )
 
@@ -118,7 +118,7 @@ graph = StateGraph(WorkflowState)
 graph.add_node("ingestion",ingest_node)
 graph.add_node("parser",parse_node)
 graph.add_node("vector_store",vector_store)
-graph.add_node("retirieval",retrieval_node)
+graph.add_node("retrieval",retrieval_node)
 graph.add_node("answer",answer_node)
 
 #adding edges between them
@@ -133,12 +133,15 @@ graph.add_edge("answer",END)
 
 app = graph.compile()
 
-result = app.invoke({
-    "repo_url":"",
-    "question":""
-})
 
-
+if __name__ == "__main__":
+    result = app.invoke({
+        "repo_url":"https://github.com/garvit33/SNAKE-GAME-OOPS",
+        "question":"how the food is being created randomly"
+    })
+    
+    print(result["answer"])
+    
 
     
 

@@ -4,10 +4,14 @@ from uuid import uuid4
 from codebase_agent.embeddings.embedder import embedding_model,generate_embeddings
 
 
+
+
 def create_vector_store(
     chunks,
-    persist_directory:Path, 
+    persist_directory:Path|str, 
 ) -> Chroma:
+    
+    persist_directory = Path(persist_directory)
     
     if not chunks: 
         raise ValueError("cannot create vector store without chunks.")

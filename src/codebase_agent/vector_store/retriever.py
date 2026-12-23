@@ -14,6 +14,8 @@ def retrieve_code(query: str,
                   persist_directory:Path,
                   k:int = 5,
 ):
+    
+    persist_directory = Path(persist_directory)
     if not query.strip():
         raise ValueError("query cannot be empty")
     

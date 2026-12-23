@@ -14,6 +14,8 @@ IGNORED_EXTENSIONS = {
     ".pyc",
     ".pyo",
     ".class",
+    ".png",
+    ".mp3"
 }
 
 IGNORED_FILES = {
