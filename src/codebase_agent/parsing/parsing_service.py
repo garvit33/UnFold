@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from src.codebase_agent.parsing.source_reader import read_source_file
-from src.codebase_agent.parsing.chunker import chunk_source_code
+from codebase_agent.parsing.source_reader import read_source_file
+from codebase_agent.parsing.chunker import chunk_source_code
 
 def parse_repository(
     repository_path:Path,
