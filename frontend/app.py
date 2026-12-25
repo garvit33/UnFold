@@ -1,28 +1,13 @@
-import uuid
 import streamlit as st
+from codebase_agent.main import (
+    build_graph,
+    threadid_gen,
+    get_thread_msg,
+    stream_chat,
+)
 
 # -----------------------------------------------------------------------------
-# 1. LangGraph Integration Hook
-# -----------------------------------------------------------------------------
-# Pass your compiled LangGraph app into `invoke_langgraph`, or import it here:
-# from your_module import graph
-# -----------------------------------------------------------------------------
-def invoke_langgraph(chat_id: str, repo_url: str, messages: list, question: str) -> str:
-    """
-    Replace the body of this function with your compiled LangGraph invocation.
-    """
-    # Example LangGraph usage:
-    # result = graph.invoke(
-    #     {"repo_url": repo_url, "messages": messages, "question": question},
-    #     config={"configurable": {"thread_id": chat_id}},
-    # )
-    # return result.get("answer", "")
-
-    return f"LangGraph placeholder response for `{repo_url}`:\n\nYou asked: *{question}*"
-
-
-# -----------------------------------------------------------------------------
-# 2. Page Config & ChatGPT Dark Theme CSS
+# 1. Page Config & ChatGPT Dark Theme CSS
 # -----------------------------------------------------------------------------
 st.set_page_config(page_title="UNFOLD", layout="wide", initial_sidebar_state="expanded")
 
@@ -157,17 +142,20 @@ st.markdown(
 
 
 # -----------------------------------------------------------------------------
-# 3. Session State (Multiple Chats)
+# 2. Session State (LangGraph Graph + Thread Metadata)
 # -----------------------------------------------------------------------------
 def create_new_chat():
-    chat_id = str(uuid.uuid4())
+    chat_id = threadid_gen()
     st.session_state.chats[chat_id] = {
         "title": "New chat",
         "repo_url": "",
-        "messages": [],
     }
     st.session_state.active_chat_id = chat_id
 
+
+# Compile graph ONCE per browser tab so MemorySaver stays alive in RAM
+if "graph" not in st.session_state:
+    st.session_state.graph = build_graph()
 
 if "chats" not in st.session_state:
     st.session_state.chats = {}
@@ -178,7 +166,7 @@ active_chat = st.session_state.chats[active_chat_id]
 
 
 # -----------------------------------------------------------------------------
-# 4. Sidebar (Dominant Centered UNFOLD + New Chat + Chat List)
+# 3. Sidebar (Dominant Centered UNFOLD + New Chat + Chat List)
 # -----------------------------------------------------------------------------
 with st.sidebar:
     st.markdown('<div class="unfold-title">UNFOLD</div>', unsafe_allow_html=True)
@@ -202,7 +190,7 @@ with st.sidebar:
 
 
 # -----------------------------------------------------------------------------
-# 5. Main Chat Area (Repo URL + Messages + Prompt Input)
+# 4. Main Chat Area (Repo URL + LangGraph History + Streaming Input)
 # -----------------------------------------------------------------------------
 repo_url = st.text_input(
     "Repository URL",
@@ -213,7 +201,10 @@ repo_url = st.text_input(
 )
 active_chat["repo_url"] = repo_url.strip()
 
-if not active_chat["messages"]:
+# Pull message history directly from LangGraph persistence
+messages = get_thread_msg(st.session_state.graph, active_chat_id)
+
+if not messages:
     st.markdown(
         """
         <div style="margin-top: 12vh; text-align: center;">
@@ -224,10 +215,12 @@ if not active_chat["messages"]:
         unsafe_allow_html=True,
     )
 else:
-    for msg in active_chat["messages"]:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+    for msg in messages:
+        role = "user" if msg.type == "human" else "assistant"
+        with st.chat_message(role):
+            st.markdown(msg.content)
 
+# Handle new question with live token streaming
 if prompt := st.chat_input("Ask about this repository..."):
     if not active_chat["repo_url"]:
         st.warning("Enter a repository URL first.")
@@ -235,19 +228,17 @@ if prompt := st.chat_input("Ask about this repository..."):
         if active_chat["title"] == "New chat":
             active_chat["title"] = prompt[:28] + ("..." if len(prompt) > 28 else "")
 
-        active_chat["messages"].append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
 
         with st.chat_message("assistant"):
-            with st.spinner(""):
-                response = invoke_langgraph(
-                    chat_id=active_chat_id,
-                    repo_url=active_chat["repo_url"],
-                    messages=active_chat["messages"],
+            st.write_stream(
+                stream_chat(
+                    graph=st.session_state.graph,
                     question=prompt,
+                    repo_url=active_chat["repo_url"],
+                    thread_id=active_chat_id,
                 )
-            st.markdown(response)
+            )
 
-        active_chat["messages"].append({"role": "assistant", "content": response})
         st.rerun()
