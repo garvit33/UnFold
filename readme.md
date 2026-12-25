@@ -47,7 +47,7 @@ START
 
 ---
 
-[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/garvit33/unfold?utm_source=readme&utm_medium=badge)
+[![Architecture diagram of garvit33/unfold](https://gitdiagram.com/garvit33/unfold/diagram.png)](https://gitdiagram.com/garvit33/unfold?utm_source=readme&utm_medium=picture)
 
 ## Tech Stack
 
