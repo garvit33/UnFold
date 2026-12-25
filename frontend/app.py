@@ -193,6 +193,7 @@ def create_new_chat():
     st.session_state.chats[chat_id] = {
         "title": "New chat",
         "repo_url": "",
+        "ready":False
     }
     st.session_state.active_chat_id = chat_id
 
@@ -302,6 +303,7 @@ if apply_clicked:
                     "persist_directory": ing["storage_root"],
                 },
             )
+            active_chat["ready"] = True 
             status_text.success("Repository indexed and ready for questions.")
         except Exception as e:
             progress_bar.empty()
