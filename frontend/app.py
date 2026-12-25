@@ -4,6 +4,7 @@ from codebase_agent.main import (
     threadid_gen,
     get_thread_msg,
     stream_chat,
+    extract_text,
 )
 
 # -----------------------------------------------------------------------------
@@ -218,7 +219,7 @@ else:
     for msg in messages:
         role = "user" if msg.type == "human" else "assistant"
         with st.chat_message(role):
-            st.markdown(msg.content)
+            st.markdown(extract_text(msg.content))
 
 # Handle new question with live token streaming
 if prompt := st.chat_input("Ask about this repository..."):

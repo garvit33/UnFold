@@ -115,7 +115,7 @@ def answer_node(state: WorkflowState):
     
     return{
         "messages": [result],
-        "answer":result.content 
+        "answer":extract_text(result.content)
     }
     
 def route_start(state:WorkflowState)-> str:
@@ -168,6 +168,21 @@ def get_thread_msg(graph,thread_id:str) -> list:
     state = graph.get_state(config)
     return state.values.get("messages",[])
 
+#formatting fixer
+
+def extract_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(
+            part.get("text", "") if isinstance(part, dict) else str(part)
+            for part in content
+            if not isinstance(part, dict) or part.get("type") == "text"
+        )
+    return str(content)
+
+
+
 def stream_chat(graph,question:str,repo_url:str,thread_id:str):
     config = {"configurable":{"thread_id": thread_id}}
     
@@ -184,7 +199,10 @@ def stream_chat(graph,question:str,repo_url:str,thread_id:str):
     ):
         
         if metadata.get("langgraph_node") == "answer" and getattr(msg_chunk,"content",None):
-            yield msg_chunk.content
+            text = extract_text(msg_chunk.content)
+            if text:
+                yield text
+            
 
 
 
