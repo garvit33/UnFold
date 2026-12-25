@@ -8,7 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.checkpoint.memory import MemorySaver
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage,HumanMessage
 from langgraph.graph.message import add_messages
 import uuid
 
@@ -142,12 +142,11 @@ def build_graph():
     graph.add_conditional_edges(
         START,
         route_start,
-        {"ingestion": "ingestion","retrieval": "retirieval"},
+        {"ingestion": "ingestion","retrieval": "retrieval"},
     )
 
-
     #adding edges between them
-    graph.add_edge(START,"ingestion")
+    
     graph.add_edge("ingestion","parser")
     graph.add_edge("parser","vector_store")
     graph.add_edge("vector_store","retrieval")
@@ -163,6 +162,29 @@ def build_graph():
 
 def threadid_gen() -> str:
     return str(uuid.uuid4())
+
+def get_thread_msg(graph,thread_id:str) -> list:
+    config = {"configurable":{"thread_id": thread_id}}
+    state = graph.get_state(config)
+    return state.values.get("messages",[])
+
+def stream_chat(graph,question:str,repo_url:str,thread_id:str):
+    config = {"configurable":{"thread_id": thread_id}}
+    
+    inputs = {
+        "messages": [HumanMessage(content=question)],
+        "question": question,
+        "repo_url": repo_url,
+    }
+    
+    for msg_chunk, metadata in graph.stream(
+        inputs,
+        config = config,
+        stream_mode="messages",
+    ):
+        
+        if metadata.get("langgraph_node") == "answer" and getattr(msg_chunk,"content",None):
+            yield msg_chunk.content
 
 
 
