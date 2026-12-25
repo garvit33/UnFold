@@ -3,13 +3,16 @@ from codebase_agent.ingestion.service import ingest_repository
 from codebase_agent.parsing.parsing_service import parse_repository
 from codebase_agent.vector_store.chroma_store import create_vector_store
 from codebase_agent.vector_store.retriever import retrieve_code
-from typing import TypedDict
+from typing import TypedDict,Annotated
 from pathlib import Path
 from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langgraph.checkpoint.memory import MemorySaver
+from langchain_core.messages import BaseMessage
+from langgraph.graph.message import add_messages
+import uuid
 
-
-load_dotenv
+load_dotenv()
 
 llm = ChatGoogleGenerativeAI(
     model = "gemini-3.5-flash-lite",
@@ -19,6 +22,8 @@ llm = ChatGoogleGenerativeAI(
 #state
 
 class WorkflowState(TypedDict):
+    
+    messages: Annotated[list[BaseMessage],add_messages]
     
     repo_url:str
     question:str
@@ -69,6 +74,8 @@ def vector_store(state: WorkflowState):
     
     create_vector_store(chunks=state["chunks"],
     persist_directory=state["persist_directory"])
+    
+    return {}
 
 #retriever 
 def retrieval_node(state: WorkflowState):
@@ -84,7 +91,7 @@ def retrieval_node(state: WorkflowState):
 def answer_node(state: WorkflowState):
     
     question = state["question"]
-    chunks = state["chunks"]
+    chunks = state["retrieved_chunks"]
     
     context = "\n\n".join(
         chunk.page_content for chunk in chunks
@@ -107,41 +114,60 @@ def answer_node(state: WorkflowState):
     result = llm.invoke(prompt)
     
     return{
-        "answer":result
+        "messages": [result],
+        "answer":result.content 
     }
     
-#defining workflow graph 
+def route_start(state:WorkflowState)-> str:
+    if state.get("persist_directory"):
+        return "retrieval"
+    return "ingestion"
+        
+ 
+ 
+def build_graph():   
 
-graph = StateGraph(WorkflowState)
+    #defining workflow graph 
+    graph = StateGraph(WorkflowState)
 
-#defining nodes for each function
-graph.add_node("ingestion",ingest_node)
-graph.add_node("parser",parse_node)
-graph.add_node("vector_store",vector_store)
-graph.add_node("retrieval",retrieval_node)
-graph.add_node("answer",answer_node)
-
-#adding edges between them
-graph.add_edge(START,"ingestion")
-graph.add_edge("ingestion","parser")
-graph.add_edge("parser","vector_store")
-graph.add_edge("vector_store","retrieval")
-graph.add_edge("retrieval","answer")
-graph.add_edge("answer",END)
-
-#compiling the graph
-
-app = graph.compile()
-
-
-if __name__ == "__main__":
-    result = app.invoke({
-        "repo_url":"https://github.com/garvit33/SNAKE-GAME-OOPS",
-        "question":"how the food is being created randomly"
-    })
+    #defining nodes for each function
+    graph.add_node("ingestion",ingest_node)
+    graph.add_node("parser",parse_node)
+    graph.add_node("vector_store",vector_store)
+    graph.add_node("retrieval",retrieval_node)
+    graph.add_node("answer",answer_node)
     
-    print(result["answer"])
+    #router node
     
+    graph.add_conditional_edges(
+        START,
+        route_start,
+        {"ingestion": "ingestion","retrieval": "retirieval"},
+    )
+
+
+    #adding edges between them
+    graph.add_edge(START,"ingestion")
+    graph.add_edge("ingestion","parser")
+    graph.add_edge("parser","vector_store")
+    graph.add_edge("vector_store","retrieval")
+    graph.add_edge("retrieval","answer")
+    graph.add_edge("answer",END)
+    
+    #checkpointer to save the chat history in sqlite 
+    checkpointer = MemorySaver()
+
+    #compiling the graph
+
+    return graph.compile(checkpointer=checkpointer)
+
+def threadid_gen() -> str:
+    return str(uuid.uuid4())
+
+
+
+
+
 
     
 
